@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kalkulator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --card: #222222;
+      --border: #333333;
+      --fg: #f0ece4;
+      --muted: #8a8580;
+      --accent: #e8913a;
+      --accent-glow: rgba(232, 145, 58, 0.25);
+      --operator: #3a8a6e;
+      --operator-glow: rgba(58, 138, 110, 0.3);
+      --danger: #c94444;
+      --danger-glow: rgba(201, 68, 68, 0.2);
+      --equal: #e8913a;
+      --btn-bg: #2a2a2a;
+      --btn-hover: #353535;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* === Latar belakang animasi === */
+    .bg-orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(100px);
+      opacity: 0.4;
+      pointer-events: none;
+      animation: orbFloat 12s ease-in-out infinite alternate;
+    }
+    .bg-orb--1 {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, var(--accent-glow), transparent 70%);
+      top: -150px; left: -100px;
+      animation-duration: 14s;
+    }
+    .bg-orb--2 {
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, var(--operator-glow), transparent 70%);
+      bottom: -120px; right: -80px;
+      animation-duration: 10s;
+      animation-direction: alternate-reverse;
+    }
+    .bg-orb--3 {
+      width: 300px; height: 300px;
+      background: radial-gradient(circle, var(--danger-glow), transparent 70%);
+      top: 50%; left: 60%;
+      animation-duration: 16s;
+    }
+
+    @keyframes orbFloat {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(40px, -30px) scale(1.1); }
+      100% { transform: translate(-20px, 20px) scale(0.95); }
+    }
+
+    /* === Grid pola latar === */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+    }
+
+    /* === Kontainer utama === */
+    .app-container {
+      display: flex;
+      gap: 16px;
+      z-index: 1;
+      max-width: 720px;
+      width: 95%;
+      animation: fadeUp 0.6s ease-out;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* === Kalkulator === */
+    .calculator {
+      flex: 1;
+      min-width: 320px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow:
+        0 4px 30px rgba(0,0,0,0.5),
+        0 0 80px var(--accent-glow);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* === Layar / Display === */
+    .display {
+      padding: 28px 24px 20px;
+      background: linear-gradient(160deg, #1e1e1e, #161616);
+      border-bottom: 1px solid var(--border);
+      min-height: 140px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .display::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.5;
+    }
+
+    .display-expression {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      color: var(--muted);
+      text-align: right;
+      min-height: 22px;
+      word-break: break-all;
+      margin-bottom: 8px;
+      transition: color 0.2s;
+    }
+
+    .display-result {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 42px;
+      font-weight: 700;
+      text-align: right;
+      color: var(--fg);
+      word-break: break-all;
+      line-height: 1.1;
+      transition: font-size 0.2s ease, color 0.2s;
+    }
+
+    .display-result.shrink { font-size: 30px; }
+    .display-result.error { color: var(--danger); font-size: 24px; }
+
+    /* === Tombol-tombol === */
+    .buttons {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      flex: 1;
+    }
+
+    .btn {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 18px;
+      font-weight: 500;
+      border: none;
+      border-radius: 14px;
+      padding: 18px 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+      overflow: hidden;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    /* Tombol angka */
+    .btn-num {
+      background: var(--btn-bg);
+      color: var(--fg);
+    }
+    .btn-num:hover { background: var(--btn-hover); }
+    .btn-num:active { transform: scale(0.94); }
+    .btn-num:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+
+    /* Tombol operator */
+    .btn-op {
+      background: rgba(58, 138, 110, 0.15);
+      color: #5ec9a0;
+      border: 1px solid rgba(58, 138, 110, 0.2);
+    }
+    .btn-op:hover { background: rgba(58, 138, 110, 0.25); }
+    .btn-op:active { transform: scale(0.94); }
+    .btn-op:focus-visible { box-shadow: 0 0 0 2px var(--operator); }
+
+    /* Tombol aksi (AC, backspace, %) */
+    .btn-action {
+      background: rgba(201, 68, 68, 0.1);
+      color: #e07070;
+      border: 1px solid rgba(201, 68, 68, 0.15);
+    }
+    .btn-action:hover { background: rgba(201, 68, 68, 0.2); }
+    .btn-action:active { transform: scale(0.94); }
+    .btn-action:focus-visible { box-shadow: 0 0 0 2px var(--danger); }
+
+    /* Tombol sama dengan */
+    .btn-equal {
+      background: linear-gradient(135deg, var(--accent), #d07a28);
+      color: #fff;
+      font-weight: 700;
+      font-size: 22px;
+      box-shadow: 0 4px 20px var(--accent-glow);
+    }
+    .btn-equal:hover {
+      box-shadow: 0 4px 30px rgba(232, 145, 58, 0.4);
+      filter: brightness(1.1);
+    }
+    .btn-equal:active { transform: scale(0.94); }
+    .btn-equal:focus-visible { box-shadow: 0 0 0 2px #fff; }
+
+    /* Tombol 0 memakan 2 kolom */
+    .btn-zero { grid-column: span 2; }
+
+    /* Efek ripple */
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.15);
+      transform: scale(0);
+      animation: rippleAnim 0.5s ease-out forwards;
+      pointer-events: none;
+    }
+    @keyframes rippleAnim {
+      to { transform: scale(4); opacity: 0; }
+    }
+
+    /* === Panel Riwayat === */
+    .history-panel {
+      width: 240px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 4px 30px rgba(0,0,0,0.4);
+      animation: fadeUp 0.6s ease-out 0.15s both;
+    }
+
+    .history-header {
+      padding: 20px 18px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(160deg, #1e1e1e, #161616);
+    }
+
+    .history-header h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    .history-clear-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      padding: 4px;
+      transition: color 0.2s;
+    }
+    .history-clear-btn:hover { color: var(--danger); }
+
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 14px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    .history-list::-webkit-scrollbar { width: 4px; }
+    .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    .history-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+      animation: slideIn 0.25s ease-out;
+    }
+    .history-item:hover { background: var(--btn-bg); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .history-expr {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .history-result {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .history-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 40px 10px;
+      opacity: 0.6;
+    }
+    .history-empty i { display: block; font-size: 28px; margin-bottom: 10px; opacity: 0.4; }
+
+    /* === Toast === */
+    .toast-container {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 13px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+      animation: toastIn 0.3s ease-out;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toast.out { animation: toastOut 0.3s ease-in forwards; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(40px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes toastOut {
+      to { opacity: 0; transform: translateX(40px); }
+    }
+
+    /* === Indikator keyboard === */
+    .kbd-hint {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: var(--muted);
+      opacity: 0.4;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .kbd-hint kbd {
+      background: var(--btn-bg);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      border: 1px solid var(--border);
+    }
+
+    /* === Responsif === */
+    @media (max-width: 700px) {
+      .app-container {
+        flex-direction: column;
+        max-width: 400px;
+      }
+      .history-panel {
+        width: 100%;
+        max-height: 200px;
+        order: 2;
+      }
+      .calculator { min-width: unset; }
+      .kbd-hint { display: none; }
+      .display-result { font-size: 36px; }
+      .display-result.shrink { font-size: 24px; }
+    }
+
+    /* === Animasi reduced motion === */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Latar belakang dekoratif -->
+  <div class="bg-orb bg-orb--1"></div>
+  <div class="bg-orb bg-orb--2"></div>
+  <div class="bg-orb bg-orb--3"></div>
+  <div class="bg-grid"></div>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Kontainer utama -->
+  <div class="app-container">
+
+    <!-- Kalkulator -->
+    <main class="calculator" role="application" aria-label="Kalkulator">
+      <div class="display">
+        <div class="display-expression" id="displayExpr" aria-live="polite"></div>
+        <div class="display-result" id="displayResult" aria-live="assertive">0</div>
+      </div>
+      <div class="buttons" id="buttonsGrid">
+        <!-- Baris 1 -->
+        <button class="btn btn-action" data-action="clear" aria-label="Hapus semua">AC</button>
+        <button class="btn btn-action" data-action="backspace" aria-label="Hapus satu karakter"><i class="fa-solid fa-delete-left"></i></button>
+        <button class="btn btn-action" data-action="percent" aria-label="Persen">%</button>
+        <button class="btn btn-op" data-action="operator" data-value="/" aria-label="Bagi">&divide;</button>
+        <!-- Baris 2 -->
+        <button class="btn btn-num" data-action="number" data-value="7">7</button>
+        <button class="btn btn-num" data-action="number" data-value="8">8</button>
+        <button class="btn btn-num" data-action="number" data-value="9">9</button>
+        <button class="btn btn-op" data-action="operator" data-value="*" aria-label="Kali">&times;</button>
+        <!-- Baris 3 -->
+        <button class="btn btn-num" data-action="number" data-value="4">4</button>
+        <button class="btn btn-num" data-action="number" data-value="5">5</button>
+        <button class="btn btn-num" data-action="number" data-value="6">6</button>
+        <button class="btn btn-op" data-action="operator" data-value="-" aria-label="Kurang">&minus;</button>
+        <!-- Baris 4 -->
+        <button class="btn btn-num" data-action="number" data-value="1">1</button>
+        <button class="btn btn-num" data-action="number" data-value="2">2</button>
+        <button class="btn btn-num" data-action="number" data-value="3">3</button>
+        <button class="btn btn-op" data-action="operator" data-value="+" aria-label="Tambah">+</button>
+        <!-- Baris 5 -->
+        <button class="btn btn-num btn-zero" data-action="number" data-value="0">0</button>
+        <button class="btn btn-num" data-action="decimal" aria-label="Desimal">.</button>
+        <button class="btn btn-equal" data-action="equal" aria-label="Sama dengan">=</button>
+      </div>
+    </main>
+
+    <!-- Panel riwayat -->
+    <aside class="history-panel" aria-label="Riwayat perhitungan">
+      <div class="history-header">
+        <h3>Riwayat</h3>
+        <button class="history-clear-btn" id="historyClearBtn" aria-label="Hapus riwayat" title="Hapus riwayat">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+      </div>
+      <div class="history-list" id="historyList">
+        <div class="history-empty">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          Belum ada perhitungan
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- Petunjuk keyboard -->
+  <div class="kbd-hint">
+    <kbd>0-9</kbd> Angka &nbsp; <kbd>+-*/</kbd> Operator &nbsp; <kbd>Enter</kbd> Hasil &nbsp; <kbd>Esc</kbd> Hapus
+  </div>
+
+  <script>
+    /* ========================================
+       KALKULATOR - Logika Utama
+       ======================================== */
+
+    const displayExpr = document.getElementById('displayExpr');
+    const displayResult = document.getElementById('displayResult');
+    const buttonsGrid = document.getElementById('buttonsGrid');
+    const historyList = document.getElementById('historyList');
+    const historyClearBtn = document.getElementById('historyClearBtn');
+    const toastContainer = document.getElementById('toastContainer');
+
+    // State kalkulator
+    let currentInput = '0';
+    let previousInput = '';
+    let operator = null;
+    let shouldResetInput = false;
+    let lastExpression = '';
+    let history = [];
+
+    // Format angka agar rapi
+    function formatNumber(num) {
+      if (num === 'Error') return 'Error';
+      const n = parseFloat(num);
+      if (isNaN(n)) return '0';
+      // Jika bilangan bulat dan panjang, tampilkan dengan pemisah ribuan
+      if (Number.isInteger(n) && Math.abs(n) < 1e15) {
+        return n.toLocaleString('id-ID');
+      }
+      // Jika desimal, batasi 10 digit di belakang koma
+      const str = parseFloat(n.toPrecision(12)).toString();
+      return str;
+    }
+
+    // Perbarui tampilan
+    function updateDisplay() {
+      displayResult.textContent = formatNumber(currentInput);
+      // Kecilkan font jika terlalu panjang
+      if (displayResult.textContent.length > 12) {
+        displayResult.classList.add('shrink');
+      } else {
+        displayResult.classList.remove('shrink');
+      }
+      displayResult.classList.remove('error');
+    }
+
+    // Tampilkan ekspresi di atas
+    function updateExpression(expr) {
+      displayExpr.textContent = expr;
+    }
+
+    // Tampilkan error
+    function showError(msg) {
+      displayResult.textContent = msg;
+      displayResult.classList.add('error');
+      currentInput = '0';
+      operator = null;
+      previousInput = '';
+      shouldResetInput = false;
+    }
+
+    // Simbol operator untuk tampilan
+    function operatorSymbol(op) {
+      const symbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+      return symbols[op] || op;
+    }
+
+    // Hitung hasil
+    function calculate(a, b, op) {
+      const numA = parseFloat(a);
+      const numB = parseFloat(b);
+      if (isNaN(numA) || isNaN(numB)) return 'Error';
+      let result;
+      switch (op) {
+        case '+': result = numA + numB; break;
+        case '-': result = numA - numB; break;
+        case '*': result = numA * numB; break;
+        case '/':
+          if (numB === 0) return 'Error';
+          result = numA / numB;
+          break;
+        default: return 'Error';
+      }
+      // Tangani floating point
+      return parseFloat(result.toPrecision(12)).toString();
+    }
+
+    // Aksi: masukkan angka
+    function inputNumber(num) {
+      if (shouldResetInput) {
+        currentInput = num;
+        shouldResetInput = false;
+      } else {
+        if (currentInput === '0' && num !== '0') {
+          currentInput = num;
+        } else if (currentInput === '0' && num === '0') {
+          // Tidak melakukan apa-apa
+        } else {
+          if (currentInput.replace('-', '').replace('.', '').length >= 15) return;
+          currentInput += num;
+        }
+      }
+      updateDisplay();
+    }
+
+    // Aksi: masukkan desimal
+    function inputDecimal() {
+      if (shouldResetInput) {
+        currentInput = '0.';
+        shouldResetInput = false;
+      } else if (!currentInput.includes('.')) {
+        currentInput += '.';
+      }
+      updateDisplay();
+    }
+
+    // Aksi: pilih operator
+    function inputOperator(op) {
+      if (operator && !shouldResetInput) {
+        // Hitung dulu sebelumnya
+        const result = calculate(previousInput, currentInput, operator);
+        if (result === 'Error') {
+          showError('Tidak bisa bagi nol');
+          updateExpression('');
+          return;
+        }
+        lastExpression = `${formatNumber(previousInput)} ${operatorSymbol(operator)} ${formatNumber(currentInput)}`;
+        updateExpression(lastExpression + ' =');
+        currentInput = result;
+        updateDisplay();
+        addHistory(lastExpression, result);
+      } else {
+        updateExpression(`${formatNumber(currentInput)} ${operatorSymbol(op)}`);
+      }
+      previousInput = currentInput;
+      operator = op;
+      shouldResetInput = true;
+    }
+
+    // Aksi: sama dengan
+    function inputEqual() {
+      if (!operator || shouldResetInput) return;
+      const result = calculate(previousInput, currentInput, operator);
+      if (result === 'Error') {
+        showError('Tidak bisa bagi nol');
+        updateExpression('');
+        return;
+      }
+      lastExpression = `${formatNumber(previousInput)} ${operatorSymbol(operator)} ${formatNumber(currentInput)}`;
+      updateExpression(lastExpression + ' =');
+      currentInput = result;
+      updateDisplay();
+      addHistory(lastExpression, result);
+      operator = null;
+      previousInput = '';
+      shouldResetInput = true;
+    }
+
+    // Aksi: persen
+    function inputPercent() {
+      const num = parseFloat(currentInput);
+      if (isNaN(num)) return;
+      currentInput = (num / 100).toString();
+      updateDisplay();
+    }
+
+    // Aksi: hapus semua
+    function inputClear() {
+      currentInput = '0';
+      previousInput = '';
+      operator = null;
+      shouldResetInput = false;
+      updateDisplay();
+      updateExpression('');
+    }
+
+    // Aksi: hapus satu karakter
+    function inputBackspace() {
+      if (shouldResetInput) return;
+      if (currentInput.length <= 1 || (currentInput.length === 2 && currentInput.startsWith('-'))) {
+        currentInput = '0';
+      } else {
+        currentInput = currentInput.slice(0, -1);
+      }
+      updateDisplay();
+    }
+
+    /* ========================================
+       RIWAYAT
+       ======================================== */
+    function addHistory(expr, result) {
+      history.unshift({ expr, result });
+      if (history.length > 50) history.pop();
+      renderHistory();
+    }
+
+    function renderHistory() {
+      if (history.length === 0) {
+        historyList.innerHTML = `
+          <div class="history-empty">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            Belum ada perhitungan
+          </div>`;
+        return;
+      }
+      historyList.innerHTML = history.map((item, i) => `
+        <div class="history-item" data-index="${i}" tabindex="0" role="button" aria-label="Gunakan hasil ${formatNumber(item.result)}">
+          <div class="history-expr">${item.expr}</div>
+          <div class="history-result">= ${formatNumber(item.result)}</div>
+        </div>
+      `).join('');
+    }
+
+    // Klik riwayat → gunakan hasilnya
+    historyList.addEventListener('click', (e) => {
+      const item = e.target.closest('.history-item');
+      if (!item) return;
+      const idx = parseInt(item.dataset.index);
+      if (history[idx]) {
+        currentInput = history[idx].result;
+        shouldResetInput = true;
+        updateDisplay();
+        showToast('Hasil digunakan', 'fa-solid fa-check');
+      }
+    });
+
+    // Hapus riwayat
+    historyClearBtn.addEventListener('click', () => {
+      history = [];
+      renderHistory();
+      showToast('Riwayat dihapus', 'fa-solid fa-trash-can');
+    });
+
+    /* ========================================
+       EFEK RIPPLE PADA TOMBOL
+       ======================================== */
+    function createRipple(button, event) {
+      const ripple = document.createElement('span');
+      ripple.classList.add('ripple');
+      const rect = button.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height) * 2;
+      ripple.style.width = ripple.style.height = size + 'px';
+      ripple.style.left = (event.clientX - rect.left - size / 2) + 'px';
+      ripple.style.top = (event.clientY - rect.top - size / 2) + 'px';
+      button.appendChild(ripple);
+      ripple.addEventListener('animationend', () => ripple.remove());
+    }
+
+    /* ========================================
+       TOAST NOTIFIKASI
+       ======================================== */
+    function showToast(msg, icon) {
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.innerHTML = `<i class="${icon}" style="color: var(--accent);"></i> ${msg}`;
+      toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('out');
+        toast.addEventListener('animationend', () => toast.remove());
+      }, 1800);
+    }
+
+    /* ========================================
+       KLIK TOMBOL
+       ======================================== */
+    buttonsGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('.btn');
+      if (!btn) return;
+
+      createRipple(btn, e);
+
+      const action = btn.dataset.action;
+      const value = btn.dataset.value;
+
+      switch (action) {
+        case 'number': inputNumber(value); break;
+        case 'decimal': inputDecimal(); break;
+        case 'operator': inputOperator(value); break;
+        case 'equal': inputEqual(); break;
+        case 'clear': inputClear(); break;
+        case 'backspace': inputBackspace(); break;
+        case 'percent': inputPercent(); break;
+      }
+    });
+
+    /* ========================================
+       DUKUNGAN KEYBOARD
+       ======================================== */
+    document.addEventListener('keydown', (e) => {
+      // Cegah default untuk tombol yang kita tangani
+      const key = e.key;
+
+      // Sorot tombol yang sesuai secara visual
+      let targetBtn = null;
+
+      if (key >= '0' && key <= '9') {
+        inputNumber(key);
+        targetBtn = buttonsGrid.querySelector(`[data-value="${key}"][data-action="number"]`);
+      } else if (key === '.') {
+        inputDecimal();
+        targetBtn = buttonsGrid.querySelector('[data-action="decimal"]');
+      } else if (key === '+') {
+        inputOperator('+');
+        targetBtn = buttonsGrid.querySelector('[data-value="+"]');
+      } else if (key === '-') {
+        inputOperator('-');
+        targetBtn = buttonsGrid.querySelector('[data-value="-"]');
+      } else if (key === '*') {
+        inputOperator('*');
+        targetBtn = buttonsGrid.querySelector('[data-value="*"]');
+      } else if (key === '/') {
+        e.preventDefault();
+        inputOperator('/');
+        targetBtn = buttonsGrid.querySelector('[data-value="/"]');
+      } else if (key === 'Enter' || key === '=') {
+        e.preventDefault();
+        inputEqual();
+        targetBtn = buttonsGrid.querySelector('[data-action="equal"]');
+      } else if (key === 'Backspace') {
+        inputBackspace();
+        targetBtn = buttonsGrid.querySelector('[data-action="backspace"]');
+      } else if (key === 'Escape') {
+        inputClear();
+        targetBtn = buttonsGrid.querySelector('[data-action="clear"]');
+      } else if (key === '%') {
+        inputPercent();
+        targetBtn = buttonsGrid.querySelector('[data-action="percent"]');
+      }
+
+      // Animasi visual pada tombol
+      if (targetBtn) {
+        targetBtn.style.transform = 'scale(0.94)';
+        setTimeout(() => { targetBtn.style.transform = ''; }, 120);
+      }
+    });
+
+    // Inisialisasi
+    updateDisplay();
+  </script>
+</body>
+</html>
